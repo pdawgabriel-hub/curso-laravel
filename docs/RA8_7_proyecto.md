@@ -21,7 +21,7 @@ Cierre del bloque: el mismo recorrido que en [6.15](./RA6_15_proyecto.md), esta 
 
 1. **El recorrido.** Hazlo con `php artisan migrate:fresh --seed` y `npm run dev`. Anota en el _pull request_ lo que hayas tenido que corregir.
 
-2. **Permisos en la interfaz.** Con `usePermissions()`, que devuelve lo que da `getPermissions` (los `roles`), oculta a quien no es jefe el recurso de Gastos y el botón de borrar de los maestros. La API ya lo impide ([7.6](./RA7_6_autorizacion.md)); esto solo evita mostrar botones que van a fallar.
+2. **Permisos en la interfaz.** Con `usePermissions()`, que devuelve lo que da `getPermissions` (los `roles`), oculta a quien no es jefe el recurso de Gastos y el botón de borrar de los maestros. La API ya lo impide ([7.13](./RA7_13_ejerciciosAutorizacion.md)); esto solo evita mostrar botones que van a fallar.
 
 3. **Una salida.** En el menú de usuario de React-Admin, *Cerrar sesión* revoca el token. Añade un enlace para volver al perfil de Breeze (`/profile`).
 

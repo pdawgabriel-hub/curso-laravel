@@ -15,7 +15,8 @@ use App\Models\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Feature\FeatureTestCase;
 
-class RA7_6_PermisosApiTest extends FeatureTestCase
+/** 7.13: maestros, presupuestos y partes según la tabla de permisos. */
+class RA7_13_PermisosApiTest extends FeatureTestCase
 {
     public static function maestros(): array
     {

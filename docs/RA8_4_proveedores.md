@@ -7,11 +7,12 @@ React-Admin no hace peticiones por su cuenta: se las pide a dos objetos. El **_d
 
 ## Conceptos clave
 
-- `jsonServerProvider(apiUrl, httpClient)` ya sabe hablar con una API como la que deja el middleware de [8.3](./RA8_3_middleware.md). Se reutiliza y se sustituyen solo los métodos que no encajan, con la sintaxis de propagación `{ ...base, getOne: … }`.
+- `jsonServerProvider(apiUrl, httpClient)` ya sabe hablar con una API como la que deja el middleware de [7.5](./RA7_5_middleware.md). Se reutiliza y se sustituyen solo los métodos que no encajan, con la sintaxis de propagación `{ ...base, getOne: … }`.
 - `httpClient` es la función por la que pasan **todas** las peticiones: es el sitio para añadir la cabecera `X-Cliente` y el token.
+- **CSRF.** React-Admin se sirve desde el mismo dominio que la API, así que sus peticiones son **con estado** ([7.9](./RA7_9_sesiones.md)): las que modifican datos deben llevar `X-XSRF-TOKEN` con el valor de la _cookie_ `XSRF-TOKEN`, aunque lleven _token_. Si no, la API responde 419. _Axios_ lo hace solo; `fetch`, no.
 - **Recursos anidados:** en la API, un ingreso vive en `/obras/{obra}/ingresos`, pero React-Admin solo conoce el recurso `ingresos`. El _dataProvider_ guarda en una tabla qué recursos cuelgan de qué padre y por qué campo (`obra_id`), y construye la URL a partir del registro.
 - **El tipo `DataProvider`** obliga a que cada método reciba y devuelva lo que React-Admin espera: si `getList` no devuelve `total`, `type-check` lo detecta.
-- **El token** de [7.5](./RA7_5_sanctum.md) se guarda en `localStorage` al iniciar sesión y se envía en cada petición como `Authorization: Bearer …`.
+- **El token** de [7.8](./RA7_8_tokens.md) se guarda en `localStorage` al iniciar sesión y se envía en cada petición como `Authorization: Bearer …`.
 - **Vitest** ejecuta funciones de _TypeScript_ en Node. Para no depender del servidor, los tests sustituyen `fetch` por una función falsa (`vi.stubGlobal`) y comprueban qué URL se habría pedido.
 
 ## Ejercicios
@@ -50,11 +51,19 @@ React-Admin no hace peticiones por su cuenta: se las pide a dos objetos. El **_d
     export const apiUrl = import.meta.env.VITE_API_URL;
     export const CLAVE_TOKEN = 'gestion-obras.token';
 
-    /** Todas las peticiones llevan la cabecera que activa el middleware ReactAdminResponse y, si lo hay, el token. */
+    /** La cookie XSRF-TOKEN que deja Laravel en cada página, para la protección CSRF de 7.9. */
+    const xsrf = (): string | undefined =>
+        document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1];
+
+    /** Todas las peticiones llevan la cabecera que activa el middleware ReactAdminResponse, la de CSRF y, si lo hay, el token. */
     export const httpClient = (url: string, options: fetchUtils.Options = {}) => {
         const headers = new Headers(options.headers);
         headers.set('Accept', 'application/json');
         headers.set('X-Cliente', 'react-admin');
+        const csrf = xsrf();
+        if (csrf) {
+            headers.set('X-XSRF-TOKEN', decodeURIComponent(csrf));
+        }
         const token = localStorage.getItem(CLAVE_TOKEN);
         if (token) {
             headers.set('Authorization', `Bearer ${token}`);
@@ -153,7 +162,7 @@ React-Admin no hace peticiones por su cuenta: se las pide a dos objetos. El **_d
     import { AuthProvider } from 'react-admin';
     import { apiUrl, CLAVE_TOKEN, httpClient } from './dataProvider';
 
-    /** Inicio de sesión con los tokens de Sanctum del apartado 7.5. */
+    /** Inicio de sesión con los tokens de Sanctum del apartado 7.8. */
     export const authProvider: AuthProvider = {
         login: async ({ username, password }) => {
             const { json } = await httpClient(`${apiUrl}/tokens`, {
@@ -184,7 +193,7 @@ React-Admin no hace peticiones por su cuenta: se las pide a dos objetos. El **_d
 7. **Investiga.** Responde en tu _pull request_:
     - ¿Por qué `getMany` pide los registros de uno en uno? ¿Qué cambiarías en la API para hacerlo con una sola petición?
     - ¿Por qué no se puede pedir un ingreso suelto (`getOne('ingresos')`) y sí una lista de ingresos de una obra?
-    - Guardar el token en `localStorage` es cómodo, pero cualquier _script_ de la página puede leerlo. ¿Qué ofrece a cambio la sesión de la referencia teórica ([7.8](./RA7_8_opcional.md))?
+    - Guardar el token en `localStorage` es cómodo, pero cualquier _script_ de la página puede leerlo. ¿Qué ofrece a cambio la sesión de [7.9](./RA7_9_sesiones.md), que la API ya acepta?
 
 ## Comprueba tu solución automáticamente
 
@@ -195,7 +204,7 @@ npm test
 npm run type-check
 ```
 
-Resultado esperado: `Tests 12 passed`, y `type-check` sin errores.
+Resultado esperado: `Tests 13 passed`, y `type-check` sin errores.
 
 ## Git
 

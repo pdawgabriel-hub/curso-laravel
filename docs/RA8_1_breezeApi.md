@@ -29,7 +29,7 @@ En este bloque, la interfaz pasa del servidor al navegador: el servidor **solo e
 3. **Fuera sus tests.** Ya no hay pantallas que comprobar:
 
     ```bash
-    git rm tests/Feature/RA6_{5,6,7,9,10,11,15}_*.php tests/Feature/RA7_6_AutorizacionWebTest.php
+    git rm tests/Feature/RA6_{5,6,7,9,10,11,15}_*.php tests/Feature/RA7_13_AutorizacionWebTest.php
     ```
 
 4. **Comprueba que la API sigue entera.**

@@ -15,12 +15,11 @@ use App\Models\ParteTrabajo;
 use App\Models\Presupuesto;
 use App\Models\Proveedor;
 use App\Models\Trabajador;
-use App\Models\User;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionMethod;
 
-/** 7.3: los controladores de recursos de todas las entidades. */
-class RA7_3_ControladoresTest extends FeatureTestCase
+/** 7.7: los controladores de recursos de todas las entidades, con su búsqueda y sus filtros. */
+class RA7_7_ControladoresTest extends FeatureTestCase
 {
     protected function setUp(): void
     {
@@ -224,16 +223,65 @@ class RA7_3_ControladoresTest extends FeatureTestCase
         }
     }
 
-    public function test_en_la_api_se_modifica_solo_lo_que_se_envia_y_en_la_web_no()
+    /** Un campo buscable de cada recurso: [URL, registro que debe encontrarse, texto buscado]. */
+    public static function buscables(): array
     {
-        $cliente = Cliente::factory()->create();
+        return array_map(fn ($r) => [$r], array_combine($r = ['trabajadores', 'proveedores', 'especialistas', 'presupuestos', 'obras', 'ingresos', 'partes-trabajo', 'partes-proveedor', 'faltas'], $r));
+    }
 
-        $this->postJson('/api/v1/clientes', ['telefono' => '600000000'])->assertUnprocessable()->assertJsonValidationErrors(['nombre', 'direccion']);
-        $this->putJson("/api/v1/clientes/{$cliente->id}", ['telefono' => '611111111'])->assertOk()->assertJsonPath('data.telefono', '611111111');
-        $this->assertSame($cliente->nombre, $cliente->fresh()->nombre);
+    private function busqueda(string $nombre): array
+    {
+        $obra = Obra::factory()->create();
+        $trabajador = Trabajador::factory()->create();
+        return match ($nombre) {
+            'trabajadores' => ['/api/v1/trabajadores', Trabajador::factory()->create(['apellido' => 'Zubizarreta']), 'Zubizarreta'],
+            'proveedores' => ['/api/v1/proveedores', Proveedor::factory()->create(['nombre' => 'Cerámicas Levante']), 'Levante'],
+            'especialistas' => ['/api/v1/especialistas', Especialista::factory()->create(['tipo' => 'Fontanero']), 'Fontanero'],
+            'presupuestos' => ['/api/v1/presupuestos', Presupuesto::factory()->create(['cliente_id' => Cliente::factory()->create(['nombre' => 'Hostelería', 'apellidos' => 'Sol'])->id]), 'Hostelería Sol'],
+            'obras' => ['/api/v1/obras', Obra::factory()->create(['descripcion' => 'Reforma de buhardilla']), 'buhardilla'],
+            'ingresos' => ["/api/v1/obras/{$obra->id}/ingresos", Ingreso::factory()->create(['obra_id' => $obra->id, 'tipo' => 'Pagaré']), 'Pagaré'],
+            'partes-trabajo' => ["/api/v1/obras/{$obra->id}/partes-trabajo", ParteTrabajo::factory()->create(['obra_id' => $obra->id, 'descripcion' => 'Alicatado del baño']), 'Alicatado'],
+            'partes-proveedor' => ["/api/v1/obras/{$obra->id}/partes-proveedor", ParteProveedor::factory()->create(['obra_id' => $obra->id, 'documento' => 'ALB-7731']), 'ALB-7731'],
+            'faltas' => ["/api/v1/trabajadores/{$trabajador->id}/faltas", Falta::factory()->create(['trabajador_id' => $trabajador->id, 'motivo' => 'Revisión médica anual']), 'médica'],
+        };
+    }
 
-        $this->actingAs(User::factory()->create(['rol' => 'jefe']));
-        $this->put(route('clientes.update', $cliente->id), ['telefono' => '622222222'])->assertSessionHasErrors(['nombre', 'direccion']);
-        $this->assertSame('611111111', $cliente->fresh()->telefono);
+    #[DataProvider('buscables')]
+    public function test_cada_listado_busca_en_sus_campos(string $nombre)
+    {
+        [$url, $buscado, $texto] = $this->busqueda($nombre);
+        $padre = match (true) {
+            str_contains($url, '/obras/') => ['obra_id' => $buscado->obra_id],
+            str_contains($url, '/faltas') => ['trabajador_id' => $buscado->trabajador_id],
+            default => [],
+        };
+        get_class($buscado)::factory()->count(2)->create($padre);
+
+        $r = $this->getJson($url . '?search=' . urlencode($texto))->assertOk();
+
+        $this->assertSame([$buscado->id], array_column($r->json('data'), 'id'), "La búsqueda de {$nombre} no encuentra solo el registro buscado");
+    }
+
+    public function test_filtros_por_igualdad()
+    {
+        $c = Cliente::factory()->create();
+        Presupuesto::factory()->create(['estado' => 'aprobado', 'cliente_id' => $c->id]);
+        Presupuesto::factory()->count(2)->create(['estado' => 'no_aprobado']);
+        $obra = Obra::factory()->create(['cliente_id' => $c->id]);
+        Obra::factory()->create();
+
+        $this->assertCount(1, $this->getJson('/api/v1/presupuestos?estado=aprobado')->json('data'));
+        $this->assertCount(1, $this->getJson("/api/v1/presupuestos?cliente_id={$c->id}")->json('data'));
+        $this->assertSame([$obra->id], array_column($this->getJson("/api/v1/obras?cliente_id={$c->id}")->json('data'), 'id'));
+    }
+
+    public function test_el_middleware_de_7_5_sirve_para_los_recursos_anidados()
+    {
+        $ra = ['X-Cliente' => 'react-admin'];
+        $obra = Obra::factory()->create();
+        Ingreso::factory()->create();   // de otra obra: no cuenta
+
+        $this->postJson("/api/v1/obras/{$obra->id}/ingresos", ['importe' => 100], $ra)->assertCreated()->assertJsonPath('obra_id', $obra->id);
+        $this->getJson("/api/v1/obras/{$obra->id}/ingresos?_start=0&_end=10", $ra)->assertOk()->assertHeader('X-Total-Count', '1');
     }
 }

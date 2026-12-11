@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Http\Resources\ClienteResource;
 use App\Models\Cliente;
 use App\Models\Especialista;
 use App\Models\Falta;
@@ -16,12 +15,10 @@ use App\Models\ParteTrabajo;
 use App\Models\Presupuesto;
 use App\Models\Proveedor;
 use App\Models\Trabajador;
-use App\Models\User;
-use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/** 7.2: el esqueleto de la API y los API Resources de todas las entidades. Aún no hay controladores. */
-class RA7_2_RecursosTest extends FeatureTestCase
+/** 7.7: los API Resources de todas las entidades. */
+class RA7_7_RecursosTest extends FeatureTestCase
 {
     public static function recursos(): array
     {
@@ -62,26 +59,5 @@ class RA7_2_RecursosTest extends FeatureTestCase
         foreach (['id', 'codigo', 'obra_id', 'presupuesto_id', 'direccion_obra', 'inicio_obra', 'fin_obra', 'mandante', 'horas_trabajadas', 'coste_moo', 'coste_hora', 'coste_proveedores', 'coste_especialistas', 'gastos', 'ingresos', 'beneficio_real', 'debe', 'estado'] as $campo) {
             $this->assertArrayHasKey($campo, $datos, "GastoResource no devuelve «{$campo}»");
         }
-    }
-
-    public function test_un_listado_lleva_data_links_y_meta()
-    {
-        Cliente::factory()->count(3)->create();
-
-        $json = ClienteResource::collection(Cliente::paginate(2))->response()->getData(true);
-
-        $this->assertCount(2, $json['data']);
-        $this->assertArrayHasKey('links', $json);
-        $this->assertSame(3, $json['meta']['total']);
-    }
-
-    public function test_el_esqueleto_de_la_api()
-    {
-        $this->getJson('/api/v1/user')->assertUnauthorized();
-
-        $user = User::factory()->create(['rol' => 'jefe']);
-        Sanctum::actingAs($user);
-        $this->getJson('/api/v1/user')->assertOk()->assertJsonPath('email', $user->email);
-        $this->assertTrue(method_exists($user, 'createToken'), 'User necesita el trait HasApiTokens');
     }
 }

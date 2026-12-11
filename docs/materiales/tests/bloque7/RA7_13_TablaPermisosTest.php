@@ -15,17 +15,12 @@ use App\Models\Presupuesto;
 use App\Models\Proveedor;
 use App\Models\Trabajador;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-/**
- * La tabla de permisos del contrato, recurso a recurso.
- * El usuario sin rol se comprueba en el test de cada recurso.
- */
-/** 7.6: el resto de la tabla de permisos: obras, líneas, faltas, ingresos, gastos, adjuntos y bitácoras. */
-class RA7_6_TablaPermisosTest extends FeatureTestCase
-{    public function test_la_administrativa_no_retira_una_aprobacion()
+/** 7.13: el resto de la tabla de permisos: obras, líneas, faltas, ingresos, gastos y estadísticas. Los adjuntos y las bitácoras, en 7.14. */
+class RA7_13_TablaPermisosTest extends FeatureTestCase
+{
+    public function test_la_administrativa_no_retira_una_aprobacion()
     {
         $p = Presupuesto::factory()->create(['estado' => 'aprobado']);
         $this->actuarComo('administrativa');
@@ -33,7 +28,9 @@ class RA7_6_TablaPermisosTest extends FeatureTestCase
         $this->putJson("/api/v1/presupuestos/{$p->id}", ['estado' => 'no_aprobado'])->assertForbidden();
         $this->putJson("/api/v1/presupuestos/{$p->id}", ['estado' => 'aprobado', 'iva' => 10])->assertOk();
         $this->assertDatabaseHas('presupuestos', ['id' => $p->id, 'estado' => 'aprobado']);
-    }    public function test_la_administrativa_ve_las_obras_pero_no_las_toca()
+    }
+
+    public function test_la_administrativa_ve_las_obras_pero_no_las_toca()
     {
         $obra = Obra::factory()->create(['descripcion' => 'Original']);
         $libre = Presupuesto::factory()->create(['cliente_id' => $obra->cliente_id]);
@@ -49,7 +46,9 @@ class RA7_6_TablaPermisosTest extends FeatureTestCase
         $this->assertDatabaseHas('obras', ['id' => $obra->id, 'descripcion' => 'Original']);
         $this->assertDatabaseCount('obras', 1);
         $this->assertDatabaseHas('presupuestos', ['id' => $libre->id, 'obra_id' => null]);
-    }    public function test_las_lineas_siguen_los_permisos_de_su_parte()
+    }
+
+    public function test_las_lineas_siguen_los_permisos_de_su_parte()
     {
         $t = Trabajador::factory()->create();
         $yo = $this->actuarComo('administrativa');
@@ -68,7 +67,9 @@ class RA7_6_TablaPermisosTest extends FeatureTestCase
         $this->putJson("/api/v1/partes-trabajo/{$ajeno->id}/lineas/{$lineaAjena->id}", ['horas' => 9])->assertForbidden();
         $this->deleteJson("/api/v1/partes-trabajo/{$ajeno->id}/lineas/{$lineaAjena->id}")->assertForbidden();
         $this->assertDatabaseHas('lineas_parte_trabajo', ['id' => $lineaAjena->id, 'horas' => 2]);
-    }    public function test_nadie_toca_las_faltas_de_otro_salvo_el_jefe()
+    }
+
+    public function test_nadie_toca_las_faltas_de_otro_salvo_el_jefe()
     {
         $t = Trabajador::factory()->create();
         $datos = ['fecha_inicio' => '2026-01-01', 'fecha_fin' => '2026-01-02', 'tipo' => 'otro'];
@@ -84,7 +85,9 @@ class RA7_6_TablaPermisosTest extends FeatureTestCase
 
         $this->actuarComo('jefe');
         $this->deleteJson("/api/v1/trabajadores/{$t->id}/faltas/{$ajena->id}")->assertNoContent();
-    }    public function test_los_ingresos_son_solo_del_jefe()
+    }
+
+    public function test_los_ingresos_son_solo_del_jefe()
     {
         $ingreso = Ingreso::factory()->create(['importe' => 100]);
         $url = "/api/v1/obras/{$ingreso->obra_id}/ingresos";
@@ -95,14 +98,15 @@ class RA7_6_TablaPermisosTest extends FeatureTestCase
         $this->postJson($url, ['importe' => 10])->assertForbidden();
         $this->putJson("$url/{$ingreso->id}", ['importe' => 10])->assertForbidden();
         $this->deleteJson("$url/{$ingreso->id}")->assertForbidden();
-        $this->getJson("/api/v1/ingresos/{$ingreso->id}/observaciones")->assertForbidden();
         $this->assertDatabaseHas('ingresos', ['id' => $ingreso->id, 'importe' => 100]);
         $this->assertDatabaseCount('ingresos', 1);
 
         $this->actuarComo('jefe');
         $this->getJson($url)->assertOk();
         $this->postJson($url, ['importe' => 10])->assertCreated();
-    }    public function test_los_gastos_y_las_estadisticas_son_solo_del_jefe()
+    }
+
+    public function test_los_gastos_y_las_estadisticas_son_solo_del_jefe()
     {
         $gasto = Obra::factory()->create()->gasto;
         $this->actuarComo('administrativa');
@@ -115,27 +119,22 @@ class RA7_6_TablaPermisosTest extends FeatureTestCase
         $this->actuarComo('jefe');
         $this->getJson('/api/v1/gastos')->assertOk();
         $this->getJson('/api/v1/estadisticas')->assertOk();
-    }    public function test_los_adjuntos_siguen_los_permisos_de_su_registro()
-    {
-        Storage::fake();
-        $obra = Obra::factory()->create();
-        $yo = $this->actuarComo('administrativa');
-        $mio = ParteProveedor::factory()->create(['obra_id' => $obra->id, 'user_id' => $yo->id]);
-        $pdf = fn () => ['archivo' => UploadedFile::fake()->create('a.pdf', 5, 'application/pdf')];
+    }
 
-        $this->getJson("/api/v1/obras/{$obra->id}/archivos")->assertOk();
-        $this->postJson("/api/v1/obras/{$obra->id}/archivos", $pdf())->assertForbidden();
-        $id = $this->postJson("/api/v1/partes-proveedor/{$mio->id}/archivos", $pdf())->assertCreated()->json('data.id');
-        $this->deleteJson("/api/v1/archivos/{$id}")->assertNoContent();
-        $this->getJson("/api/v1/gastos/{$obra->gasto->id}/archivos")->assertForbidden();
-    }    public function test_cualquiera_con_rol_anota_en_lo_que_puede_ver()
+    public function test_jefe_y_administrativa_tienen_acceso_con_permisos_distintos()
     {
-        $obra = Obra::factory()->create();
+        $this->actuarComo('jefe');
+        $this->postJson('/api/v1/obras', ['descripcion' => 'Obra del jefe'])->assertCreated();
+        $this->getJson('/api/v1/clientes')->assertOk();
+
         $this->actuarComo('administrativa');
+        $this->postJson('/api/v1/obras', ['descripcion' => 'Obra de la administrativa'])->assertForbidden();
+        $this->getJson('/api/v1/clientes')->assertOk();
 
-        $this->postJson("/api/v1/obras/{$obra->id}/observaciones", ['texto' => 'Nota'])->assertCreated();
-        $this->postJson("/api/v1/obras/{$obra->id}/incidencias", ['texto' => 'Fallo'])->assertCreated();
-    }    public function test_el_administrador_lo_puede_todo()
+        $this->assertDatabaseCount('obras', 1);
+    }
+
+    public function test_el_administrador_lo_puede_todo()
     {
         $ajeno = ParteTrabajo::factory()->create(['user_id' => User::factory()->create()->id]);
         $this->actuarComoAdministrador();

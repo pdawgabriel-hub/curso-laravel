@@ -4,13 +4,16 @@ namespace Tests\Feature;
 
 use App\Models\Archivo;
 use App\Models\Cliente;
+use App\Models\Ingreso;
 use App\Models\Obra;
+use App\Models\ParteProveedor;
 use App\Models\Presupuesto;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\FeatureTestCase;
 
-class RA7_7_ArchivosApiTest extends FeatureTestCase
+/** 7.14: bitácoras y adjuntos en la API, con sus permisos. */
+class RA7_14_ArchivosApiTest extends FeatureTestCase
 {
     protected function setUp(): void
     {
@@ -72,5 +75,39 @@ class RA7_7_ArchivosApiTest extends FeatureTestCase
         $cliente = Cliente::factory()->create();
 
         $this->subir('clientes', $cliente->id, UploadedFile::fake()->create('a.pdf', 5, 'application/pdf'))->assertNotFound();
+    }
+
+    public function test_los_adjuntos_siguen_los_permisos_de_su_registro()
+    {
+        $obra = Obra::factory()->create();
+        $yo = $this->actuarComo('administrativa');
+        $mio = ParteProveedor::factory()->create(['obra_id' => $obra->id, 'user_id' => $yo->id]);
+        $pdf = fn () => ['archivo' => UploadedFile::fake()->create('a.pdf', 5, 'application/pdf')];
+
+        $this->getJson("/api/v1/obras/{$obra->id}/archivos")->assertOk();
+        $this->postJson("/api/v1/obras/{$obra->id}/archivos", $pdf())->assertForbidden();
+        $id = $this->postJson("/api/v1/partes-proveedor/{$mio->id}/archivos", $pdf())->assertCreated()->json('data.id');
+        $this->deleteJson("/api/v1/archivos/{$id}")->assertNoContent();
+        $this->getJson("/api/v1/gastos/{$obra->gasto->id}/archivos")->assertForbidden();
+    }
+
+    public function test_cualquiera_con_rol_anota_en_lo_que_puede_ver()
+    {
+        $obra = Obra::factory()->create();
+        $this->actuarComo('administrativa');
+
+        $this->postJson("/api/v1/obras/{$obra->id}/observaciones", ['texto' => 'Nota'])->assertCreated();
+        $this->postJson("/api/v1/obras/{$obra->id}/incidencias", ['texto' => 'Fallo'])->assertCreated();
+    }
+
+    public function test_las_notas_de_un_ingreso_son_solo_del_jefe()
+    {
+        $ingreso = Ingreso::factory()->create();
+
+        $this->actuarComo('administrativa');
+        $this->getJson("/api/v1/ingresos/{$ingreso->id}/observaciones")->assertForbidden();
+
+        $this->actuarComo('jefe');
+        $this->getJson("/api/v1/ingresos/{$ingreso->id}/observaciones")->assertOk();
     }
 }

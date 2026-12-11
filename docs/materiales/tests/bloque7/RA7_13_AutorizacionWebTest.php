@@ -11,8 +11,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** Las pantallas aplican las mismas Policies que la API. */
-class RA7_6_AutorizacionWebTest extends TestCase
+/** 7.13: las pantallas aplican las mismas Policies que la API. */
+class RA7_13_AutorizacionWebTest extends TestCase
 {
     use RefreshDatabase;
 

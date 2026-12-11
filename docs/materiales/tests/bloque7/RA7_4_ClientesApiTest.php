@@ -2,11 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Http\Resources\ClienteResource;
 use App\Models\Cliente;
 use App\Models\Presupuesto;
+use App\Models\User;
+use Illuminate\Support\Facades\Route;
 use Tests\Feature\FeatureTestCase;
 
-class RA7_3_ClientesApiTest extends FeatureTestCase
+/** 7.4: el ejemplo completo de un controlador de recursos API, con su Resource y su Form Request. */
+class RA7_4_ClientesApiTest extends FeatureTestCase
 {
     private const CAMPOS = ['id', 'codigo', 'nombre', 'apellidos', 'nombre_completo', 'nif', 'direccion', 'cod_postal', 'telefono', 'created_at', 'updated_at'];
 
@@ -109,5 +113,56 @@ class RA7_3_ClientesApiTest extends FeatureTestCase
 
         $this->deleteJson("/api/v1/clientes/{$cliente->id}")->assertStatus(409);
         $this->assertDatabaseHas('clientes', ['id' => $cliente->id]);
+    }
+
+    public function test_el_resource_devuelve_los_campos_del_contrato()
+    {
+        $datos = (new ClienteResource(Cliente::factory()->create()->fresh()))->response()->getData(true)['data'];
+
+        foreach (self::CAMPOS as $campo) {
+            $this->assertArrayHasKey($campo, $datos, "ClienteResource no devuelve «{$campo}»");
+        }
+    }
+
+    public function test_un_listado_lleva_data_links_y_meta()
+    {
+        Cliente::factory()->count(3)->create();
+
+        $json = ClienteResource::collection(Cliente::paginate(2))->response()->getData(true);
+
+        $this->assertCount(2, $json['data']);
+        $this->assertArrayHasKey('links', $json);
+        $this->assertSame(3, $json['meta']['total']);
+    }
+
+    public function test_ordena_y_pagina_con_los_parametros_de_la_peticion()
+    {
+        foreach (['Beatriz', 'Andrés', 'Carmen'] as $nombre) {
+            Cliente::factory()->create(['nombre' => $nombre]);
+        }
+
+        $this->assertSame('Carmen', $this->getJson('/api/v1/clientes?sort=nombre&order=desc')->json('data.0.nombre'));
+        $this->assertPaginado($this->getJson('/api/v1/clientes?per_page=2'), 2, 3);
+    }
+
+    public function test_en_la_api_se_modifica_solo_lo_que_se_envia()
+    {
+        $cliente = Cliente::factory()->create();
+
+        $this->postJson('/api/v1/clientes', ['telefono' => '600000000'])->assertUnprocessable()->assertJsonValidationErrors(['nombre', 'direccion']);
+        $this->putJson("/api/v1/clientes/{$cliente->id}", ['telefono' => '611111111'])->assertOk()->assertJsonPath('data.telefono', '611111111');
+        $this->assertSame($cliente->nombre, $cliente->fresh()->nombre);
+    }
+
+    public function test_en_la_web_el_mismo_request_exige_todos_los_campos()
+    {
+        if (! Route::has('clientes.update')) {
+            $this->markTestSkipped('Sin pantallas web (rama react-admin, 8.1)');
+        }
+        $cliente = Cliente::factory()->create(['telefono' => '611111111']);
+
+        $this->actingAs(User::factory()->create(['rol' => 'jefe']));
+        $this->put(route('clientes.update', $cliente->id), ['telefono' => '622222222'])->assertSessionHasErrors(['nombre', 'direccion']);
+        $this->assertSame('611111111', $cliente->fresh()->telefono);
     }
 }

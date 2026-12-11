@@ -22,12 +22,13 @@ Breeze con React e Inertia sirve las páginas de inicio de sesión y, en `/dashb
 
     Como en la referencia teórica, Breeze sobrescribe ficheros que ya tenías. Revisa `git diff` antes de seguir:
     - `routes/web.php`: queda el de Breeze, con `/`, `/dashboard` y el perfil. Es lo que se busca.
-    - **`app/Providers/AppServiceProvider.php`: recupera el tuyo**, porque Breeze lo sustituye y se pierden `Gate::before` ([7.6](./RA7_6_autorizacion.md)) y el mapa polimórfico ([6.14](./RA6_14_bitacoras.md)). Después, añade a su `boot()` la línea de Breeze `Vite::prefetch(concurrency: 3);`:
+    - **`app/Providers/AppServiceProvider.php`: recupera el tuyo**, porque Breeze lo sustituye y se pierden `Gate::before` ([7.11](./RA7_11_policies.md)), los _Gates_ ([7.10](./RA7_10_gates.md)) y el mapa polimórfico ([6.14](./RA6_14_bitacoras.md)). Después, añade a su `boot()` la línea de Breeze `Vite::prefetch(concurrency: 3);`:
 
         ```bash
         git restore app/Providers/AppServiceProvider.php
         ```
 
+    - **`app/Http/Controllers/Auth/AuthenticatedSessionController.php`:** Breeze pone el suyo, con las pantallas de _Inertia_. Quédate con él, pero vuelve a añadir a `store` y `destroy` las respuestas JSON de [7.9](./RA7_9_sesiones.md) (`if ($request->expectsJson()) …`), o fallará `RA7_9_SesionesTest`.
     - En `resources/js/app.tsx`, quita la línea `import './bootstrap';`: el esqueleto de Laravel 13 ya no trae ese fichero.
     - Borra las vistas _Blade_ que deja la instalación anterior: `resources/views/{auth,layouts,profile,components}` y `resources/views/dashboard.blade.php`. **No** borres `resources/views/vendor`, donde está _Swagger_.
 
@@ -86,7 +87,7 @@ Breeze con React e Inertia sirve las páginas de inicio de sesión y, en `/dashb
     npm run dev
     ```
 
-    Entra en <http://gestion-obras.test/login>. Tras iniciar sesión, `/dashboard` muestra React-Admin con el recurso `clientes`, aunque todavía no recibe datos: la API responde 401 porque nadie ha iniciado sesión en ella, y su formato no es el que espera React-Admin. Lo resuelven [8.3](./RA8_3_middleware.md) y [8.4](./RA8_4_proveedores.md).
+    Entra en <http://gestion-obras.test/login>. Tras iniciar sesión, `/dashboard` muestra React-Admin con el recurso `clientes`, aunque todavía no muestra datos. La API ya reconoce tu sesión ([7.9](./RA7_9_sesiones.md)), pero responde con `data`, `links` y `meta`, porque React-Admin aún no envía la cabecera `X-Cliente` del middleware de [7.5](./RA7_5_middleware.md). Lo resuelven [8.3](./RA8_3_middleware.md) y [8.4](./RA8_4_proveedores.md).
 
 6. **Investiga.** Responde en tu _pull request_:
     - Escribe en `App.tsx` `const n: number = 'hola';` y ejecuta `npm run type-check`. ¿Qué ocurre? ¿Y con `npm run dev`? ¿Por qué conviene ejecutar los dos?

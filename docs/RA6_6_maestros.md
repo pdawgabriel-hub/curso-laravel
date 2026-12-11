@@ -9,7 +9,7 @@ Las tablas, los modelos y los datos ya existen. Ahora las pantallas de **cliente
 
 - **Del array al modelo:** `$this->arrayClientes` pasa a ser `Cliente::paginate(15)`, y `$arrayClientes[$id]` pasa a ser `Cliente::findOrFail($id)`, que responde 404 si no existe. En las vistas, `$cliente['campo']` pasa a ser `$cliente->campo`.
 - **Paginación:** `paginate(15)` devuelve los registros de una página y `{{ $clientes->links() }}` pinta los enlaces `?page=2`.
-- **Un Form Request por entidad**, en `app/Http/Requests/`, con las reglas de su formulario. Se crea con `php artisan make:request ProveedorRequest`; `authorize()` devuelve `true` (los permisos llegan en [7.6](./RA7_6_autorizacion.md)). Los mismos Request validarán la API en [7.3](./RA7_3_controladores.md).
+- **Un Form Request por entidad**, en `app/Http/Requests/`, con las reglas de su formulario. Se crea con `php artisan make:request ProveedorRequest`; `authorize()` devuelve `true` (los permisos llegan en [7.11](./RA7_11_policies.md)). Los mismos Request validarán la API desde [7.4](./RA7_4_controladores.md).
 - **Formato de números:** importes y tarifas con `number_format($x, 2, ',', '.')` (`1.210,00`). Para no repetirlo, un único helper `App\Support\Formato` con un método estático `n(float $x, int $decimales = 2): string`.
 
 ## Las rutas

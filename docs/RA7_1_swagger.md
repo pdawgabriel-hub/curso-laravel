@@ -18,7 +18,7 @@ La API se versiona con el prefijo `/api/v1`, para poder cambiarla sin romper a q
 
 ## Swagger
 
-_Swagger UI_ muestra un fichero **OpenAPI** como una página en la que se puede leer la documentación y probar la API. El fichero de este proyecto ya está escrito: [`gestion_obras_api.yaml`](https://github.com/pdawgabriel-hub/curso-laravel/blob/main/docs/materiales/swagger/gestion_obras_api.yaml). Junto con el [contrato de la API](./contrato-api.md), es la referencia de todo el bloque.
+_Swagger UI_ muestra un fichero **OpenAPI** como una página en la que se puede leer la documentación y probar la API. El fichero de este proyecto ya está escrito: [`gestion_obras_api.yaml`](https://github.com/pdawgabriel-hub/curso-laravel/blob/main/docs/materiales/swagger/gestion_obras_api.yaml). Junto con el [contrato de la API](./contrato-api.md), es la referencia de todo el bloque. No está completo: lo irás ampliando, y en [7.15](./RA7_15_openapi.md) tendrá que documentar todas las rutas de la API.
 
 ```yaml
 paths:
@@ -62,13 +62,13 @@ paths:
     - ¿Qué diferencia hay entre 401 y 403? ¿Y entre 404 y 405?
     - ¿Por qué `DELETE /obras/{obra}` documenta 409 y `DELETE /presupuestos/{presupuesto}` no?
 
-> **Nota.** Otra opción para ver el fichero, sin instalar nada en el proyecto, es el contenedor de _Laradock_: `docker compose up -d swagger-ui`, en <http://localhost:5555>.
+> **Nota.** Otra opción para ver el fichero, sin instalar nada en el proyecto, es el contenedor de _Laradock_: `docker compose up -d swagger-ui`, en <http://localhost:5555>. Te servirá en [7.9](./RA7_9_sesiones.md).
 
 ## Comprueba tu solución automáticamente
 
 ```bash
 cp /var/www/curso-laravel/docs/materiales/tests/bloque7/RA7_1_SwaggerTest.php tests/Feature/
-php artisan test --filter=RA7_1
+php artisan test --filter=RA7_1_
 ```
 
 Resultado esperado: `Tests: 5 passed`.
@@ -79,4 +79,4 @@ Rama `RA7_1`. Commits: `chore: instala l5-swagger`, `docs: especificación de la
 
 ---
 
-**Siguiente:** [7.2. Esqueleto de la API y API Resources](./RA7_2_recursos.md)
+**Siguiente:** [7.2. Esqueleto de la API](./RA7_2_esqueleto.md)

@@ -5,7 +5,8 @@ namespace Tests\Feature;
 use App\Models\User;
 use Tests\Feature\FeatureTestCase;
 
-class RA7_5_TokensApiTest extends FeatureTestCase
+/** 7.8: emisión y revocación de tokens con Sanctum. */
+class RA7_8_TokensApiTest extends FeatureTestCase
 {
     public function test_emite_un_token_con_credenciales_correctas()
     {
@@ -48,5 +49,10 @@ class RA7_5_TokensApiTest extends FeatureTestCase
         $this->getJson('/api/v1/clientes')->assertUnauthorized();
         $this->getJson('/api/v1/obras')->assertUnauthorized();
         $this->getJson('/api/v1/user')->assertUnauthorized();
+    }
+
+    public function test_php_crud_api_exige_autenticacion()
+    {
+        $this->getJson('/api/records/clientes')->assertUnauthorized();
     }
 }

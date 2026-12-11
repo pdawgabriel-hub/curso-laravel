@@ -1,88 +1,17 @@
 # 8.3. Middleware para React-Admin
 
-**Referencia teórica:** [Middleware para adaptar la respuesta](https://2daw-carlosiii.github.io/marcapersonalFP_REA/documentos/0613_Servidor/072_middlewareReactAdmin.html) · [Laravel: Middleware](https://laravel.com/docs/13.x/middleware#middleware-groups) · [ra-data-json-server](https://github.com/marmelab/react-admin/tree/master/packages/ra-data-json-server)
+**Referencia teórica:** [Middleware para adaptar la respuesta](https://2daw-carlosiii.github.io/marcapersonalFP_REA/documentos/0613_Servidor/072_middlewareReactAdmin.html) · [Laravel: Middleware](https://laravel.com/docs/13.x/middleware#middleware-groups)
 
-El _dataProvider_ `json-server` de React-Admin y nuestra API no hablan igual. En lugar de cambiar los controladores, un **middleware** traduce la petición antes de llegar al controlador y la respuesta después de salir de él.
+El _middleware_ `ReactAdminResponse` se escribió en [7.5](./RA7_5_middleware.md), y la sesión de la web en la API se activó en [7.9](./RA7_9_sesiones.md). En esta rama, `breeze:install react` ([8.2](./RA8_2_reactAdmin.md)) ha cambiado `bootstrap/app.php` para añadir los _middleware_ de _Inertia_. Antes de conectar React-Admin, hay que comprobar que no se ha perdido nada.
 
 ## Conceptos clave
 
-| | La API del Bloque 7 | Lo que usa `json-server` |
-|---|---|---|
-| Página | `page`, `per_page` | `_start`, `_end` (posiciones, no páginas) |
-| Orden | `sort`, `order` (`asc`) | `_sort`, `_order` (`ASC`) |
-| Búsqueda | `search` | `q` |
-| Listado | `{ data: [...], links, meta: { total } }` | `[...]` y el total en la cabecera `X-Total-Count` |
-| Un registro | `{ data: { ... } }` | `{ ... }` |
-| Errores 422 | `errors.nombre: ["…"]` | `errors.nombre: "…"` |
-
-- Un middleware recibe la petición y el siguiente paso (`$next`). Lo que hace **antes** de `$next($request)` afecta a la petición; lo que hace **después**, a la respuesta.
-- La API la usan también _Swagger_, los tests y cualquier otra aplicación, que esperan `data`, `links` y `meta`. Por eso el middleware **solo actúa si la petición lleva la cabecera `X-Cliente: react-admin`**, que añadirá el _dataProvider_ en [8.4](./RA8_4_proveedores.md). En la referencia teórica actúa siempre; aquí, la batería de evaluación debe seguir pasando en esta rama.
-- El total sale de `meta.total`, que ya calcula el paginador; así sirve también para los recursos anidados.
+- `bootstrap/app.php` tiene ahora dos grupos con _middleware_ propios: `web`, con los de _Inertia_ que añade _Breeze_, y `api`, con los del Bloque 7.
+- El _middleware_ solo actúa con la cabecera `X-Cliente: react-admin`, que enviará el _dataProvider_ en [8.4](./RA8_4_proveedores.md). Sin ella, la API sigue respondiendo con `data`, `links` y `meta`, y la batería de [evaluación](./evaluacion.md) sigue pasando en esta rama.
 
 ## Ejercicios
 
-1. **El middleware.**
-
-    ```bash
-    php artisan make:middleware ReactAdminResponse
-    ```
-
-    ```php
-    <?php
-
-    namespace App\Http\Middleware;
-
-    use Closure;
-    use Illuminate\Http\JsonResponse;
-    use Illuminate\Http\Request;
-    use Symfony\Component\HttpFoundation\Response;
-
-    /**
-     * Adapta las peticiones y las respuestas de la API al dataProvider json-server de React-Admin.
-     * Solo actúa si la petición lleva la cabecera X-Cliente: react-admin; el resto de clientes
-     * (Swagger, los tests, una app móvil) reciben la API tal cual: data, links y meta.
-     */
-    class ReactAdminResponse
-    {
-        public function handle(Request $request, Closure $next): Response
-        {
-            if ($request->header('X-Cliente') !== 'react-admin') {
-                return $next($request);
-            }
-
-            // Antes: los parámetros de React-Admin pasan a ser los de la API.
-            if ($request->filled('_start')) {
-                $porPagina = max(1, (int) $request->input('_end', 10) - (int) $request->input('_start'));
-                $request->merge(['per_page' => $porPagina, 'page' => intdiv((int) $request->input('_start'), $porPagina) + 1]);
-            }
-            if ($request->filled('_sort')) {
-                $request->merge(['sort' => $request->input('_sort'), 'order' => strtolower($request->input('_order', 'asc'))]);
-            }
-            if ($request->filled('q')) {
-                $request->merge(['search' => $request->input('q')]);
-            }
-
-            $response = $next($request);
-
-            // Después: sin data/links/meta, con el total en X-Total-Count y un mensaje por campo.
-            if ($response instanceof JsonResponse) {
-                $datos = $response->getData(true);
-                if (is_array($datos) && array_key_exists('data', $datos)) {
-                    if (isset($datos['meta']['total'])) {
-                        $response->headers->set('X-Total-Count', (string) $datos['meta']['total']);
-                    }
-                    $response->setData($datos['data']);
-                } elseif ($response->getStatusCode() === 422 && isset($datos['errors'])) {
-                    $response->setData(['message' => $datos['message'] ?? '', 'errors' => array_map(fn ($m) => is_array($m) ? $m[0] : $m, $datos['errors'])]);
-                }
-            }
-
-            return $response;
-        }
-    }
-    ```
-
-2. **Registrarlo en el grupo `api`.** En `bootstrap/app.php`:
+1. **Revisa `bootstrap/app.php`.** Debe quedar así:
 
     ```php
     ->withMiddleware(function (Middleware $middleware): void {
@@ -91,39 +20,40 @@ El _dataProvider_ `json-server` de React-Admin y nuestra API no hablan igual. En
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        $middleware->statefulApi();
         $middleware->api(prepend: [
             \App\Http\Middleware\ReactAdminResponse::class,
         ]);
     })
     ```
 
-3. **Pruébalo con `curl`**, con y sin la cabecera, y compara:
+    Si _Breeze_ lo ha sobrescrito, recupera tus líneas con `git diff bootstrap/app.php`.
 
-    ```bash
-    TOKEN=$(curl -s -X POST http://gestion-obras.test/api/v1/tokens -H 'Accept: application/json' \
-      -d email=jefe@gestion-obras.test -d password=password | jq -r .access_token)
-    curl -s -i 'http://gestion-obras.test/api/v1/clientes?_start=0&_end=2&_sort=nombre&_order=ASC' \
-      -H "Authorization: Bearer $TOKEN" -H 'Accept: application/json' -H 'X-Cliente: react-admin'
+2. **Pruébalo desde el panel.** Inicia sesión, abre `/dashboard` y, en la consola del navegador:
+
+    ```js
+    fetch('/api/v1/clientes?_start=0&_end=5', { headers: { Accept: 'application/json', 'X-Cliente': 'react-admin' } })
+        .then((r) => { console.log(r.headers.get('X-Total-Count')); return r.json(); })
+        .then(console.log)
     ```
 
-4. **Investiga.** Responde en tu _pull request_:
-    - ¿Por qué es mejor un middleware que cambiar el `index()` de cada controlador, como propone la primera opción de la referencia teórica?
-    - La referencia calcula el total con `$modelo::count()`. ¿Qué devolvería para `/obras/3/ingresos`? ¿Por qué aquí se usa `meta.total`?
-    - Quita la condición de la cabecera y ejecuta `php artisan test`. ¿Qué tests fallan y por qué?
+    Responde un array y el total, sin ningún _token_: la sesión de la web basta.
+
+3. **Investiga.** Responde en tu _pull request_: repite el `fetch` sin la cabecera `X-Cliente`. ¿Qué cambia? ¿Por qué no se activa el _middleware_ siempre, como en la referencia teórica?
 
 ## Comprueba tu solución automáticamente
 
 ```bash
 cp /var/www/curso-laravel/docs/materiales/tests/bloque8/RA8_3_MiddlewareTest.php tests/Feature/
 php artisan test --filter=RA8_3
-php artisan test
+php artisan test --filter=RA7_5_
 ```
 
-Resultado esperado: `Tests: 7 passed`, y la batería de [evaluación](./evaluacion.md) sigue en verde.
+Resultado esperado: `Tests: 2 passed` en el primero y `Tests: 6 passed` en el segundo.
 
 ## Git
 
-Rama `react-admin`, commit `feat: middleware ReactAdminResponse`.
+Rama `react-admin`, commit `fix: middleware de la API tras instalar Breeze` (si has tenido que recuperar algo).
 
 ---
 

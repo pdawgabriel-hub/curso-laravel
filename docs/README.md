@@ -72,14 +72,35 @@ Los arrays se sustituyen por MariaDB y _Eloquent_.
 
 API REST según el [contrato de la API](./contrato-api.md).
 
+**Creación de una API**
+
 1. [Introducción a API y REST. _Swagger_](./RA7_1_swagger.md)
-2. [Esqueleto de la API y _API Resources_](./RA7_2_recursos.md)
-3. [Controladores de recursos](./RA7_3_controladores.md)
-4. [Búsqueda, orden y paginación](./RA7_4_busqueda.md)
-5. [Autenticación con _Sanctum_](./RA7_5_sanctum.md)
-6. [Autorización: _Gates_, _Policies_ y roles](./RA7_6_autorizacion.md)
-7. [Ficheros y bitácoras en la API](./RA7_7_ficheros.md)
-8. _Opcional:_ [_PHP-CRUD-API_ y sesiones en la API](./RA7_8_opcional.md)
+2. [Esqueleto de la API](./RA7_2_esqueleto.md)
+3. [_PHP-CRUD-API_](./RA7_3_phpCrudApi.md)
+
+**Controladores de recursos**
+
+4. [Controladores de recursos: clientes](./RA7_4_controladores.md)
+5. [_Middleware_ para adaptar la respuesta](./RA7_5_middleware.md)
+6. [_Helper_ para la búsqueda](./RA7_6_busqueda.md)
+7. [Ejercicios de controladores de recursos](./RA7_7_ejercicios.md)
+
+**Autenticación de la API**
+
+8. [Por _tokens_](./RA7_8_tokens.md)
+9. [Por sesiones](./RA7_9_sesiones.md)
+
+**Autorización**
+
+10. [_Gates_](./RA7_10_gates.md)
+11. [_Policies_](./RA7_11_policies.md)
+12. [Roles y permisos](./RA7_12_roles.md)
+13. [Ejercicios de autorización](./RA7_13_ejerciciosAutorizacion.md)
+
+**Ficheros y documentación**
+
+14. [Manejo de ficheros en la API](./RA7_14_ficheros.md)
+15. [Documentación del servicio web (OpenAPI)](./RA7_15_openapi.md)
 
 Al terminar el bloque: [evaluación](./evaluacion.md).
 

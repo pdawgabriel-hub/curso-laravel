@@ -45,6 +45,15 @@ describe('8.4 · dataProvider', () => {
         expect(cabeceras.get('Authorization')).toBe('Bearer abc');
     });
 
+    it('envía la cabecera CSRF si Laravel ha dejado la cookie XSRF-TOKEN', async () => {
+        const fn = fetchFalso({ id: 1 });
+        document.cookie = 'XSRF-TOKEN=abc%3D%3D';
+        await dataProvider.getOne('clientes', { id: 1 });
+        document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+
+        expect(new Headers(peticion(fn).opciones.headers).get('X-XSRF-TOKEN')).toBe('abc==');
+    });
+
     it('construye la URL de los recursos anidados con su padre', () => {
         expect(urlColeccion('clientes')).toBe(`${API}/clientes`);
         expect(urlColeccion('ingresos', 3)).toBe(`${API}/obras/3/ingresos`);
